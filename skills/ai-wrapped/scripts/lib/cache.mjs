@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { statOf } from './io.mjs';
 
-export const PARSER_VERSION = 4;
+export const PARSER_VERSION = 6;
 
 export function loadCache(file) {
   try {

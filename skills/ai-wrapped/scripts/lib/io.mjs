@@ -53,5 +53,14 @@ export const projectName = cwd => {
   const clean = String(cwd).replace(/[\\/]+$/, '');
   const home = process.env.HOME || process.env.USERPROFILE || '';
   if (home && clean === home.replace(/[\\/]+$/, '')) return '~';
-  return clean.split(/[\\/]/).pop() || '';
+  const parts = clean.split(/[\\/]/);
+  // A worktree belongs to its repository: repo/.claude/worktrees/name,
+  // ~/.codex/worktrees/<hash>/repo, or .../worktrees/repo/branch.
+  const wt = parts.lastIndexOf('worktrees');
+  if (wt > 0 && wt < parts.length - 1) {
+    if (parts[wt - 1] === '.claude' && wt >= 2) return parts[wt - 2];
+    if (parts[wt - 1] === '.codex') return parts[parts.length - 1];
+    return parts[wt + 1];
+  }
+  return parts.pop() || '';
 };

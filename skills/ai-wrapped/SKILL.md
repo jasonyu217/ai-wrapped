@@ -1,16 +1,17 @@
 ---
 name: ai-wrapped
-description: Make the user's year-in-review of coding with AI ("my 2026 with AI", AI Wrapped, AI 年度报告) from their local Claude Code and Codex history, give it a title and one-liners, and open it as a swipeable report. Use when the user asks for their AI wrapped, AI year in review, AI 年度报告, or runs /ai-wrapped.
+description: Make the user's year-in-review of coding with AI ("my 2026 with AI", AI Wrapped, AI 年度报告) from their local Claude Code, Claude desktop and Codex history, give it a title and one-liners, and open it as a swipeable report. Use when the user asks for their AI wrapped, AI year in review, AI 年度报告, or runs /ai-wrapped.
 argument-hint: "[zh|en]"
 allowed-tools: Read, Write, Bash(node -v), Bash(node ${CLAUDE_SKILL_DIR}/scripts/collect.mjs *), Bash(node ${CLAUDE_SKILL_DIR}/scripts/finish.mjs *)
 ---
 
 # AI Wrapped
 
-Builds a "my year with AI" report from the history Claude Code and Codex keep on
-this computer. All counting happens in local scripts. You only write the title
-and the one-liners. Nothing is uploaded unless the user later clicks Publish on
-the report page and confirms.
+Builds a "my year with AI" report from the history Claude Code, the Claude
+desktop app, Codex and the Codex app keep on this computer. Chats on the web or
+in phone apps are not on this computer and are not counted. All counting happens
+in local scripts. You only write the name, the title and the one-liners. Nothing
+is uploaded unless the user later clicks 「生成我的排名」 on the report page.
 
 `SKILL_DIR` below means the folder this file is in. In Claude Code it is
 `${CLAUDE_SKILL_DIR}`. In other agents, use the folder you loaded this file from.
@@ -19,7 +20,9 @@ Quote the path if it contains spaces.
 ## Steps
 
 1. **Check Node.** Run `node -v`. If it is missing or older than 18, tell the
-   user to install the LTS version from https://nodejs.org, then stop.
+   user to install the LTS version from https://nodejs.org, then stop. Node 22
+   or later (or the `sqlite3` command) is needed to read the Codex app's
+   database; without it that part is skipped.
 
 2. **Count.** Run:
 
@@ -28,19 +31,23 @@ Quote the path if it contains spaces.
    ```
 
    Use `--lang zh` or `--lang en` if the user asked for a language (the
-   argument to this skill, if any). It reads Claude Code (`~/.claude/projects`)
-   and Codex (`~/.codex/sessions`) history read-only, and writes
+   argument to this skill, if any). It reads, read-only: Claude Code
+   transcripts and input history (`~/.claude`), the Claude desktop app's chats,
+   Codex session files and the Codex app's database (`~/.codex`), and from
+   `~/.claude.json` only the display name, plan and first-use date. It writes
    `~/.ai-wrapped/stats.json` and `~/.ai-wrapped/brief.md`. If it says no
-   history was found, tell the user and stop.
+   history was found, tell the user and stop. It can take 10 to 30 seconds.
 
-3. **Read** `~/.ai-wrapped/brief.md`. It has the numbers, session titles and a
-   redacted sample of prompts. Read it fully before writing.
+3. **Read** `~/.ai-wrapped/brief.md`. It has the numbers, name candidates,
+   session titles, what could not be read and a redacted sample of prompts.
+   Read it fully before writing.
 
 4. **Write** `~/.ai-wrapped/copy.json`:
 
    ```json
    {
      "lang": "zh",
+     "name": "Jason",
      "title": "首席续杯官",
      "titleWhy": "一年说了 5 次「继续」",
      "lines": {
@@ -57,21 +64,24 @@ Quote the path if it contains spaces.
    }
    ```
 
-   `lang` is the language line at the top of the brief. `cover`, `total` and
-   `final` are required. Leave out a page's line if the brief has nothing for
-   it. What each page shows:
+   `lang` is the language line at the top of the brief. `name` is what the
+   person asks AI to call them: pick one from the brief's name candidates
+   (prefer one they wrote themselves, like 叫我鱼总, over the account name),
+   at most 20 characters, or leave it out. The page lets them change it before
+   publishing. `cover`, `total` and `final` are required. Leave out a page's
+   line if the brief has nothing for it. What each page shows:
 
    | key | page |
    |---|---|
-   | cover | the year and the date range covered |
-   | total | AI work hours as 8-hour workdays, prompts, tokens, API-price value |
-   | rhythm | active days, streak, peak hour, latest night, busiest day |
-   | work | number of projects, lines changed, one-day projects |
-   | style | prompt length, interruptions, modes, subagents, top tools |
+   | cover | the name, the title, when they started, the date range covered |
+   | total | tokens, AI work hours, API-price value; the hours as full-time person-months; how many times over the Claude plan paid for itself |
+   | rhythm | active days, streak, peak hour, latest night, busiest day, most AI turns running at once |
+   | work | projects ranked by tokens, number of projects, lines changed, one-day projects |
+   | style | prompt length, interruptions, modes, subagents, top tools, the things they say most |
    | tools | share of prompts per tool (Claude Code, Codex) |
-   | phrases | repeated short prompts, thanks, swearing, "still broken" |
-   | moments | the latest night, the longest back-and-forth session |
-   | final | the share card: a closing line under the title |
+   | phrases | repeated short prompts, thanks, swearing, "still broken", "ok" |
+   | moments | the latest night, the longest back-and-forth session, the priciest session |
+   | final | the share card: a closing line under the title, and their rank once published |
 
 5. **Rules for the copy.** `finish.mjs` checks most of them.
    - **Title:** a "Chief X Officer" style title (in Chinese, 首席某某官). Chinese
@@ -90,6 +100,8 @@ Quote the path if it contains spaces.
    - **Chinese style:** no dashes of any kind, and no 不是……而是 sentences.
    - If the data covers less than the whole year (see `range` in the brief),
      do not call it a full year. Say "since May" or similar.
+   - Person-months and plan payback are already in the brief; use them as
+     given. Do not compare with salaries or invent other conversions.
 
 6. **Finish.** Run:
 
@@ -103,9 +115,15 @@ Quote the path if it contains spaces.
 
 7. **Tell the user** in their language, briefly:
    - the title and two or three headline numbers;
-   - the report is open in their browser, and nothing has been uploaded;
-   - to share it, click Publish on the page, which shows exactly what will be
-     uploaded first;
+   - the report is open in their browser at xwrapped.net/ai, and nothing has
+     been uploaded (give the file path only if finish.mjs printed one because
+     the browser did not open);
+   - to get a permanent link and their rank, click 「生成我的排名」 on the page.
+     上榜 (join the board) is ticked by default; untick it first to get a link
+     without joining. Their name, title and numbers become public; project
+     names and phrases only if they tick them. Nothing is uploaded before that
+     click;
+   - web and phone-app chats (claude.ai, ChatGPT) are not counted;
    - if the data starts late in the year: Claude Code deletes local history
      after 30 days by default, and setting `"cleanupPeriodDays": 400` in
      `~/.claude/settings.json` keeps a full year for next time.
@@ -117,3 +135,5 @@ Quote the path if it contains spaces.
   is safe.
 - Works the same in Codex: the scripts find both tools' history wherever they
   run.
+- Paths can be overridden with `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and
+  `CLAUDE_DESKTOP_DIR`.

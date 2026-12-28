@@ -74,6 +74,15 @@ function checkLength(field, text, lang, kind, problems) {
   }
 }
 
+// The name the person asked AI to call them. Optional; the page lets them change it.
+function nameOf(v, problems) {
+  if (v === undefined || v === null || v === '') return '';
+  const s = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
+  if (!s || chars(s) > 20) { problems.push('name: keep it within 20 characters, or leave it out.'); return ''; }
+  if (linky(s) || /[<>]/.test(s)) { problems.push('name: no links, handles or emails.'); return ''; }
+  return s;
+}
+
 export function validateCopy(copy, stats) {
   const problems = [];
   if (!copy || typeof copy !== 'object') return { ok: false, problems: ['copy.json must be a JSON object.'], clean: null };
@@ -99,7 +108,8 @@ export function validateCopy(copy, stats) {
     if (problems.length > before) bad.add(field);
   }
   const pick = f => (bad.has(f) ? '' : String((f.startsWith('lines.') ? copy.lines?.[f.slice(6)] : copy[f]) || '').trim());
-  const clean = { lang: L, title: pick('title'), titleWhy: pick('titleWhy'), lines: Object.fromEntries(PAGES.map(p => [p, pick(`lines.${p}`)])) };
+  const name = nameOf(copy.name, problems);
+  const clean = { lang: L, title: pick('title'), titleWhy: pick('titleWhy'), ...(name && { name }), lines: Object.fromEntries(PAGES.map(p => [p, pick(`lines.${p}`)])) };
   return { ok: problems.length === 0, problems, clean };
 }
 

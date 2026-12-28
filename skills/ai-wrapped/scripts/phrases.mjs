@@ -40,13 +40,16 @@ export const normalize = text => String(text || '').replace(/\s+/g, ' ').trim().
 const isCjk = s => /[\u3400-\u9fff]/.test(s);
 const shortEnough = s => (isCjk(s) ? chars(s) <= 20 : s.split(' ').length <= 6 && chars(s) <= 40);
 
+// What the app puts in place of a pasted image or block of text.
+const PLACEHOLDER = /^\[(?:image|pasted text|pasted|图片)[^\]]*\]$/i;
+
 // Short prompts typed again and again, e.g. "继续" or "still broken".
 export function catchphrases(texts, { min = 3, top = 5 } = {}) {
   const counts = new Map();
   for (const raw of texts) {
     if (!raw || raw.startsWith('/') || raw.startsWith('!')) continue;
     const t = normalize(raw);
-    if (!t || !shortEnough(t) || looksSensitive(t) || /^\d+$/.test(t)) continue;
+    if (!t || !shortEnough(t) || looksSensitive(t) || /^\d+$/.test(t) || PLACEHOLDER.test(t)) continue;
     counts.set(t, (counts.get(t) || 0) + 1);
   }
   return [...counts].filter(([, n]) => n >= min)
@@ -59,16 +62,20 @@ const PLEASE = /please|\bpls\b|\bplz\b|麻烦你|麻烦帮|请你|请帮|请把|
 const SWEAR = /卧槽|我操|操蛋|他妈|妈的|尼玛|傻逼|艹|\btmd\b|\bwtf\b|fuck|shit|\bdamn\b|\bcrap\b/i;
 const STILL = /还是不行|还是没|还是报错|还是一样|又不行|又报错|又错了|没用啊|不对啊|still (?:not|doesn'?t|broken|failing|the same|wrong)|doesn'?t work|not working|same error|still getting/i;
 const GO_ON = /^(?:继续|接着|go on|continue|keep going)$/i;
+// A whole short prompt that only says yes: 可以 / 好的 / 就这么改 / lgtm.
+const OK = /^(?:可以(?:的|了|啊|呀)?|好(?:的|啊|呀|滴|嘞)?|行(?:吧|啊)?|就这么(?:改|办|做|定)(?:吧)?|就这样(?:吧)?|就按(?:这个|你说的)(?:来|改|做)?(?:吧)?|没问题|同意|确认|对(?:的)?|是的|ok(?:ay)?|ok了|lgtm|looks good(?: to me)?|yes|yep|yeah|sure|sounds good|do it|go ahead|ship it)$/i;
 
 export function manners(texts) {
-  const out = { thanks: 0, please: 0, swears: 0, stillBroken: 0, goOn: 0 };
+  const out = { thanks: 0, please: 0, swears: 0, stillBroken: 0, goOn: 0, ok: 0 };
   for (const raw of texts) {
     const t = String(raw || '');
     if (THANKS.test(t)) out.thanks++;
     if (PLEASE.test(t)) out.please++;
     if (SWEAR.test(t)) out.swears++;
     if (STILL.test(t)) out.stillBroken++;
-    if (GO_ON.test(normalize(t))) out.goOn++;
+    const n = normalize(t);
+    if (GO_ON.test(n)) out.goOn++;
+    if (OK.test(n)) out.ok++;
   }
   return out;
 }

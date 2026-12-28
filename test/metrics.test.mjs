@@ -104,7 +104,7 @@ test('sample filter skips codes, credentials and pasted blobs', async () => {
 test('catchphrases need three repeats and skip anything sensitive', () => {
   const texts = ['继续', '继续。', '继续', 'go on', 'go on', 'ok', 'ok', 'ok', 'ok', 'https://x.y', 'https://x.y', 'https://x.y', '123', '123', '123'];
   assert.deepEqual(catchphrases(texts), [{ text: 'ok', n: 4 }, { text: '继续', n: 3 }]);
-  assert.deepEqual(manners(['谢谢', 'thank you', '卧槽 又报错了', 'please fix', '继续']), { thanks: 2, please: 1, swears: 1, stillBroken: 1, goOn: 1 });
+  assert.deepEqual(manners(['谢谢', 'thank you', '卧槽 又报错了', 'please fix', '继续']), { thanks: 2, please: 1, swears: 1, stillBroken: 1, goOn: 1, ok: 0 });
 });
 
 test('calendar helpers', () => {

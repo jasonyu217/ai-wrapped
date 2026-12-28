@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { validateCopy, fallbackTitle } from './lib/copy.mjs';
@@ -27,17 +28,32 @@ export function parseArgs(argv) {
 
 // What the page needs. Anything under "opt" is shown on this computer only and
 // is uploaded later only if the person ticks it.
-export function buildReport(stats, copy) {
+export function buildReport(stats, copy, uid = '') {
   const p = stats.private || {};
   return {
     v: 1, lang: copy.lang, year: stats.year, tz: stats.tz, range: stats.range,
+    ...(stats.joined && { joined: stats.joined }),
+    ...(stats.sources && { sources: stats.sources }),
+    ...(stats.plan && { plan: stats.plan }),
     tools: stats.tools, total: stats.total, rhythm: stats.rhythm, work: stats.work, style: stats.style, manners: stats.manners,
     opt: {
       projects: p.projects || [], phrases: p.phrases || [], first: p.first || null, skills: p.skills || [], mcp: p.mcp || [],
       battleProject: p.battle?.project || '', longestProject: p.longest?.project || '',
     },
-    copy: { title: copy.title, titleWhy: copy.titleWhy, lines: copy.lines },
+    copy: { title: copy.title, titleWhy: copy.titleWhy, ...(copy.name && { name: copy.name }), lines: copy.lines },
+    ...(uid && { uid }),
   };
+}
+
+// A random id for this computer, made once. The board keeps only the newest
+// report from the same id; nothing else is tied to it.
+export function uidOf(dir) {
+  const file = path.join(dir, 'uid');
+  try { const u = fs.readFileSync(file, 'utf8').trim(); if (/^[\w-]{12}$/.test(u)) return u; } catch { /* make one */ }
+  const u = crypto.randomBytes(9).toString('base64url');
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(file, u + '\n', { mode: 0o600 });
+  return u;
 }
 
 export const encode = report => zlib.deflateRawSync(Buffer.from(JSON.stringify(report)), { level: 9 }).toString('base64url');
@@ -69,7 +85,7 @@ export async function finish(opts) {
   if (!check.ok && !opts.lenient) return { ok: false, problems: check.problems };
   const clean = check.clean;
   if (!clean.title || !clean.titleWhy) { const f = fallbackTitle(stats, clean.lang); clean.title = clean.title || f.title; clean.titleWhy = clean.titleWhy || f.why; }
-  const report = buildReport(stats, clean);
+  const report = buildReport(stats, clean, uidOf(opts.out));
   const url = `${opts.base}/ai#r=${encode(report)}`;
   fs.writeFileSync(path.join(opts.out, 'report.json'), JSON.stringify(report, null, 2), { mode: 0o600 });
   const html = `<!doctype html><meta charset="utf-8"><title>AI Wrapped</title><script>location.replace(${JSON.stringify(url)})</script><a href="${url.replace(/"/g, '&quot;')}">Open my AI Wrapped</a>\n`;
@@ -91,7 +107,7 @@ if (isMain) {
     }
     if (r.dropped.length) console.log(`Left out ${r.dropped.length} line(s) that did not pass the checks.`);
     console.log(`Title: ${r.report.copy.title}`);
-    console.log(r.opened ? 'The report is open in your browser. Nothing has been uploaded.' : 'Open this file in a browser to see the report (nothing has been uploaded):');
-    console.log(r.openFile);
+    if (r.opened) console.log(`The report is open in your browser at ${opts.base.replace(/^https?:\/\//, '')}/ai. Nothing has been uploaded.`);
+    else { console.log('Open this file in a browser to see the report (nothing has been uploaded):'); console.log(r.openFile); }
   }).catch(e => { console.error(`AI Wrapped failed: ${e.message}`); process.exitCode = 1; });
 }

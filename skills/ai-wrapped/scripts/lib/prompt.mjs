@@ -8,6 +8,8 @@ const AUTO_TAG = /^<(task-notification|local-command-stdout|local-command-stderr
 const APP_NOTE = /^\[[A-Z][\w.-]*(?: [\w.-]+){0,3}(?::| sent | says )/;
 const CONTINUED = /^This session is being continued from a previous conversation/;
 const INTERRUPT = /^\[Request interrupted by user/;
+// A message another agent relayed into the chat (Orca and similar tools), e.g. "──── From: session-id ────".
+export const RELAYED = /^[─━-]{3,}\s*From:\s/;
 
 // Slash commands that only change the app and never ask the model anything.
 export const LOCAL_COMMANDS = new Set([
@@ -46,7 +48,7 @@ export function classifyClaude(o) {
   if (AUTO_TAG.test(text)) return { kind: 'auto' };
   const bash = text.match(/^<bash-input>([\s\S]*?)<\/bash-input>/);
   if (bash) return { kind: 'human', text: '!' + bash[1].trim(), images };
-  if (APP_NOTE.test(text)) return { kind: 'auto' };
+  if (APP_NOTE.test(text) || RELAYED.test(text)) return { kind: 'auto' };
   if (!text && !images) return { kind: 'ignore' };
   return { kind: 'human', text, images };
 }
@@ -60,6 +62,7 @@ export function classifyCodex(raw, { helper = false, client = false } = {}) {
   const reply = text.match(CODEX_REPLY);
   if (reply) return { kind: 'human', text: reply[1].trim() };
   if (CODEX_CONTEXT.test(text)) return { kind: 'ignore' };
+  if (RELAYED.test(text)) return { kind: 'auto' };
   if (/^<[\w-]+>/.test(text) && !client) return { kind: 'auto' };
   if (!text) return { kind: client ? 'human' : 'ignore', text: '' };
   return { kind: 'human', text };

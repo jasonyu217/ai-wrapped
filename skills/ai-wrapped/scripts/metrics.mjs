@@ -6,6 +6,7 @@ import { catchphrases, manners, redact } from './phrases.mjs';
 import { clip, LOCAL_COMMANDS as LOCAL } from './lib/prompt.mjs';
 
 export const WORKDAY_HOURS = 8;
+export const MONTH_HOURS = 176; // a full-time month: 22 days of 8 hours
 export const TOOL_NAMES = { claude: 'Claude Code', codex: 'Codex' };
 const MODE_GROUP = { plan: 'plan', default: 'ask', acceptEdits: 'edits', auto: 'auto', bypassPermissions: 'auto', dontAsk: 'auto' };
 const TOOL_ALIAS = { Bash: 'Shell', Write: 'Edit', MultiEdit: 'Edit', NotebookEdit: 'Edit' };
@@ -50,7 +51,7 @@ function collectUnits(sessions, from, to) {
     if (Array.isArray(s.intr)) for (const u of s.intr) if (!seen.i.has(u)) { seen.i.add(u); out.interrupts++; }
     if (Array.isArray(s.compacts)) { for (const u of s.compacts) if (!seen.c.has(u)) { seen.c.add(u); out.compactions++; } }
     else out.compactions += s.compacts || 0;
-    tokensAndTools(s, out, seen, subUsage, tool);
+    const spent = tokensAndTools(s, out, seen, subUsage, tool);
     if (s.lines && (s.lines.add || s.lines.del || s.summary?.add || s.summary?.del)) out.linesFrom.add(s.tool);
     for (const p of prompts) out.prompts.push({ ...p, tool: s.tool, sid: s.id, project: s.project || '' });
     tool.prompts += prompts.length;
@@ -59,7 +60,7 @@ function collectUnits(sessions, from, to) {
     if (prompts.length) tool.sessions++;
     const first = Math.max(s.start || from, from);
     if (!tool.since || dayKey(first) < tool.since) tool.since = dayKey(first);
-    out.sessions.push({ id: s.id, tool: s.tool, project: s.project || '', title: s.title || '', start: Math.max(s.start || from, from), ms, prompts: prompts.length, turns });
+    out.sessions.push({ id: s.id, tool: s.tool, project: s.project || '', title: s.title || '', start: Math.max(s.start || from, from), ms, prompts: prompts.length, turns, days: [...new Set(prompts.map(p => dayKey(p.t)))], tokens: spent.tokens, usd: spent.usd, thin: !!(s.thin || s.history) });
   }
   return out;
 }
@@ -73,7 +74,7 @@ function tokensAndTools(s, out, seen, subUsage, tool) {
     if (s.summary?.tok) out.tok = sumTok(out.tok, s.summary.tok);
     out.lines.add += s.lines?.add || 0;
     out.lines.del += s.lines?.del || 0;
-    return;
+    return { tokens: s.summary?.tok ? s.summary.tok.reduce((a, b) => a + b, 0) : 0, usd: null };
   }
   let fallTok = [0, 0, 0, 0], fallUsd = 0, unknown = false;
   const usageRows = [...(s.msgs || []).map(([id, m, u]) => [id, m, u]), ...(s.side || []), ...(subUsage.get(s.id) || [])];
@@ -101,25 +102,29 @@ function tokensAndTools(s, out, seen, subUsage, tool) {
   // session; rebuilding from messages misses side calls. Both undercount, so
   // the larger of the two is the better estimate.
   const sum = s.summary;
-  out.tok = sumTok(out.tok, sum?.tok ? sum.tok.map((v, i) => Math.max(v, fallTok[i])) : fallTok);
+  const tok = sum?.tok ? sum.tok.map((v, i) => Math.max(v, fallTok[i])) : fallTok;
+  out.tok = sumTok(out.tok, tok);
+  let usd = null;
   if (sum || fallTok.some(Boolean)) {
     const useFall = !sum || fallUsd > sum.usd;
-    out.usd += useFall ? fallUsd : sum.usd;
+    usd = useFall ? fallUsd : sum.usd;
+    out.usd += usd;
     out.usdSeen = true;
     if (useFall ? unknown : sum.unknown) out.usdAtLeast = true;
   }
   out.lines.add += Math.max(sum?.add || 0, s.lines?.add || 0);
   out.lines.del += Math.max(sum?.del || 0, s.lines?.del || 0);
+  return { tokens: tok.reduce((a, b) => a + b, 0), usd };
 }
 
 
 function rhythm(prompts, sessions, fromKey, toKey) {
   const byDay = {}, msByDay = {}, hoursArr = Array(24).fill(0), week = Array(7).fill(0), months = Array(12).fill(0);
-  for (const p of prompts) { add(byDay, dayKey(p.t)); hoursArr[hourOf(p.t)]++; week[weekdayOf(p.t)]++; months[new Date(p.t).getMonth()]++; }
+  for (const p of prompts) { add(byDay, dayKey(p.t)); if (!p.thin) hoursArr[hourOf(p.t)]++; week[weekdayOf(p.t)]++; months[new Date(p.t).getMonth()]++; }
   for (const s of sessions) for (const x of s.turns) add(msByDay, dayKey(x.t), x.ms);
   const keys = Object.keys(byDay);
   const busiestKey = keys.sort((a, b) => byDay[b] - byDay[a] || a.localeCompare(b))[0];
-  const night = prompts.filter(p => hourOf(p.t) < 5).sort((a, b) => minuteOfDay(b.t) - minuteOfDay(a.t) || b.t - a.t)[0];
+  const night = prompts.filter(p => !p.thin && hourOf(p.t) < 5).sort((a, b) => minuteOfDay(b.t) - minuteOfDay(a.t) || b.t - a.t)[0];
   const peak = hoursArr.indexOf(Math.max(...hoursArr));
   return {
     activeDays: keys.length,
@@ -139,18 +144,35 @@ function projectsOf(sessions, totalMs) {
   for (const s of sessions) {
     if (NOT_PROJECTS.has(s.project)) continue;
     const key = s.project.toLowerCase();
-    const p = map.get(key) || { name: s.project, ms: 0, prompts: 0, days: new Set() };
-    p.ms += s.ms; p.prompts += s.prompts;
+    const p = map.get(key) || { name: s.project, ms: 0, prompts: 0, tokens: 0, days: new Set() };
+    p.ms += s.ms; p.prompts += s.prompts; p.tokens += s.tokens || 0;
     for (const x of s.turns) p.days.add(dayKey(x.t));
+    for (const d of s.days || []) p.days.add(d);
     map.set(key, p);
   }
-  const list = [...map.values()].filter(p => p.prompts > 0 || p.ms > 0).sort((a, b) => b.ms - a.ms);
+  const list = [...map.values()].filter(p => p.prompts > 0 || p.ms > 0);
+  const byTokens = [...list].sort((a, b) => b.tokens - a.tokens || b.ms - a.ms || a.name.localeCompare(b.name));
   return {
     count: list.length,
     oneDay: list.filter(p => p.days.size <= 1).length,
-    topShare: list[0] ? pct(list[0].ms, totalMs) : 0,
-    names: list.slice(0, 5).map(p => ({ name: p.name, share: pct(p.ms, totalMs), days: p.days.size })),
+    topShare: list.length ? pct(Math.max(...list.map(p => p.ms)), totalMs) : 0,
+    names: byTokens.slice(0, 10).map(p => ({ name: p.name, share: pct(p.ms, totalMs), days: p.days.size, tokens: p.tokens, hours: hours(p.ms) })),
   };
+}
+
+// The most AI turns running at the same moment, across every session and tool.
+export function peakOf(sessions) {
+  const ev = [];
+  for (const s of sessions) for (const x of s.turns) if (x.ms > 0) { ev.push([x.t, 1]); ev.push([x.t + x.ms, -1]); }
+  ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let cur = 0, best = 0, at = 0;
+  for (const [t, d] of ev) { cur += d; if (cur > best) { best = cur; at = t; } }
+  return best >= 2 ? { n: best, date: dayKey(at) } : null;
+}
+
+function priciestOf(sessions) {
+  const s = sessions.filter(x => x.usd > 0 && !x.thin).sort((a, b) => b.usd - a.usd)[0];
+  return s ? { date: dayKey(s.start), usd: Math.round(s.usd * 100) / 100, hours: hours(s.ms), prompts: s.prompts, tool: s.tool } : null;
 }
 
 function sessionCard(s) {
@@ -187,14 +209,15 @@ export function build(sessions, { year, from, to, tz = '' }) {
     .map(t => ({ id: t.id, name: TOOL_NAMES[t.id] || t.id, since: t.since, prompts: t.prompts, share: pct(t.prompts, prompts.length), days: t.days.size, sessions: t.sessions, hours: hours(t.ms) }))
     .sort((a, b) => b.prompts - a.prompts || b.hours - a.hours || a.id.localeCompare(b.id));
   const since = tools.map(t => t.since).filter(Boolean).sort()[0] || fromKey;
-  const live = u.sessions.filter(s => s.prompts > 0);
+  const live = u.sessions.filter(s => s.prompts > 0 && !s.thin);
   const longest = [...live].sort((a, b) => b.ms - a.ms)[0];
   const battle = [...live].sort((a, b) => b.prompts - a.prompts || b.ms - a.ms)[0];
   const modes = {};
   for (const p of prompts) add(modes, MODE_GROUP[p.m]);
   const modeTotal = Object.values(modes).reduce((a, b) => a + b, 0);
   const proj = projectsOf(u.sessions, totalMs);
-  const first = prompts.find(p => !p.x.startsWith('/') && !p.x.startsWith('!') && p.x);
+  const first = prompts.find(p => p.x && !p.x.startsWith('/') && !p.x.startsWith('!'));
+  const typed = prompts.filter(p => !p.thin);
   const tok = { in: u.tok[0], out: u.tok[1], cacheRead: u.tok[2], cacheWrite: u.tok[3] };
   const stats = {
     v: 1, year, tz,
@@ -203,15 +226,16 @@ export function build(sessions, { year, from, to, tz = '' }) {
     total: {
       prompts: prompts.length, sessions: tools.reduce((a, t) => a + t.sessions, 0),
       hours: hours(totalMs), workDays: Math.round((totalMs / 36e5 / WORKDAY_HOURS) * 10) / 10,
+      personMonths: Math.round((totalMs / 36e5 / MONTH_HOURS) * 10) / 10,
       tokens: { ...tok, all: tok.in + tok.out + tok.cacheRead + tok.cacheWrite },
       usd: u.usdSeen ? Math.round(u.usd * 100) / 100 : null, usdAtLeast: u.usdAtLeast,
       lines: { add: u.lines.add, del: u.lines.del, from: [...u.linesFrom].sort() },
     },
-    rhythm: rhythm(prompts, u.sessions, fromKey, toKey),
-    work: { projects: proj.count, oneDay: proj.oneDay, topShare: proj.topShare, longest: sessionCard(longest), battle: sessionCard(battle) },
+    rhythm: { ...rhythm(prompts, u.sessions, fromKey, toKey), peak: peakOf(u.sessions) },
+    work: { projects: proj.count, oneDay: proj.oneDay, topShare: proj.topShare, longest: sessionCard(longest), battle: sessionCard(battle), priciest: priciestOf(u.sessions) },
     style: {
-      medianLen: median(prompts.map(p => p.n)),
-      shortShare: pct(prompts.filter(p => p.n <= 10).length, prompts.length),
+      medianLen: median(typed.map(p => p.n)),
+      shortShare: pct(typed.filter(p => p.n <= 10).length, typed.length),
       interrupts: u.interrupts, compactions: u.compactions, subagents: u.subagents,
       modes: Object.fromEntries(['plan', 'ask', 'edits', 'auto'].map(k => [k, pct(modes[k] || 0, modeTotal)])),
       tools: top(Object.fromEntries(Object.entries(u.tools).filter(([k, v]) => v > 0 && !HIDDEN_TOOLS.has(k)))),
@@ -222,7 +246,7 @@ export function build(sessions, { year, from, to, tz = '' }) {
     manners: manners(texts),
     private: {
       projects: proj.names,
-      phrases: catchphrases(texts),
+      phrases: catchphrases(texts, { top: 10 }),
       first: first ? { date: dayKey(first.t), time: clock(first.t), text: redact(clip(first.x, 60)) } : null,
       skills: top(u.skills),
       mcp: top(u.mcp),
