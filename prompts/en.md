@@ -9,12 +9,10 @@ Copy everything below into a new chat:
 
 ---
 
-Using what you remember of our conversations this year (your memory and any past
-chats you can see), write my "2026 with AI" year in review.
+Using what you remember of our conversations this year (your memory and any past chats you can see), write my "2026 with AI" year in review.
 
 Rules:
-1. Only use what you can actually see or remember. If you cannot see something,
-   say so plainly. Do not guess and do not invent numbers.
+1. Only use what you can actually see or remember. If you cannot see something, say so plainly. Do not guess and do not invent numbers.
 2. Leave out my real name, company, passwords, accounts and anything similar.
 3. Be warm. Teasing is fine, mocking is not.
 
