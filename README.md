@@ -81,8 +81,8 @@ own history, and the title and lines may only use numbers that are in it.
 
 ## How the numbers work
 
-- **Workdays**: time AI was working, divided by 8 hours. A gap of more than
-  15 minutes between actions does not count, and subagents running side by side
+- **Workdays**: time AI was working, divided by 8 hours. A gap between two
+  actions counts for 15 minutes at most, and subagents running side by side
   count once.
 - **Value**: tokens priced at public API rates. If you are on a subscription,
   you did not pay this.
