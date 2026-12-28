@@ -172,6 +172,8 @@ test('approvals, relayed messages and paste placeholders', () => {
   assert.equal(manners(['可以', '好的！', '就这么改', 'LGTM', '可以帮我看看吗', 'ok']).ok, 5);
   assert.equal(classifyCodex('──── From: s-1 ────\nhi').kind, 'auto');
   assert.deepEqual(catchphrases(['[Image #1]', '[Image #1]', '[Image #1]', '继续', '继续', '继续'], { top: 10 }).map(p => p.text), ['继续']);
+  const three = xs => xs.flatMap(x => [x, x, x]);
+  assert.deepEqual(catchphrases(three(['就这么改', 'try again', '帮我把刚才的下载app的功能提交上线', 'reply with exactly: ok', 'remote-control']), { top: 10 }).map(p => p.text).sort(), ['try again', '就这么改'], 'only short spoken orders');
   assert.equal(projectName('/Users/me/.codex/worktrees/ab12/shop'), 'shop');
   assert.equal(projectName('/Users/me/.config/superpowers/worktrees/shop/redesign'), 'shop');
 });

@@ -24,7 +24,7 @@ test('valid copy passes and keeps every line', () => {
   const r = validateCopy(good, stats);
   assert.deepEqual(r.problems, []);
   assert.equal(r.clean.lines.total, good.lines.total);
-  assert.equal(r.clean.lines.rhythm, '');
+  assert.equal('rhythm' in r.clean.lines, false, 'a page without a line is left out, not sent empty');
 });
 
 test('made-up numbers, dashes, project names and long lines are caught', () => {
@@ -36,7 +36,7 @@ test('made-up numbers, dashes, project names and long lines are caught', () => {
   assert.match(text, /lines.total: remove the dash/);
   assert.match(text, /不是……而是/);
   assert.match(text, /do not quote project names or phrases/);
-  assert.equal(r.clean.lines.total, '', 'bad lines are dropped in the clean copy');
+  assert.equal(r.clean.lines.total, undefined, 'bad lines are dropped in the clean copy');
   assert.equal(r.clean.lines.cover, good.lines.cover);
 });
 
@@ -70,7 +70,7 @@ test('finish writes a link whose data decodes back, and stops on bad copy', asyn
   assert.ok(second.url.startsWith('http://localhost:8787/ai#r='));
   const back = decode(second.url.split('#r=')[1]);
   assert.equal(back.copy.title, '首席放手官');
-  assert.equal(back.copy.lines.total, '');
+  assert.equal(back.copy.lines.total, back.copy.titleWhy, 'a dropped line the site needs falls back to the title reason');
   assert.equal(back.opt.projects[0].name, 'side-project');
   assert.equal(back.private, undefined);
   assert.ok(fs.readFileSync(second.openFile, 'utf8').includes('location.replace'));

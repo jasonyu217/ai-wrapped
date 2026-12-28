@@ -18,7 +18,7 @@ export function loadCache(file) {
 export function saveCache(file, cache) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(cache));
+  fs.writeFileSync(tmp, JSON.stringify(cache), { mode: 0o600 });   // it holds prompt text, so only this user can read it
   fs.renameSync(tmp, file);
 }
 

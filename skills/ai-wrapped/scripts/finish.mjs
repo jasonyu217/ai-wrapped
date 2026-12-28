@@ -85,6 +85,7 @@ export async function finish(opts) {
   if (!check.ok && !opts.lenient) return { ok: false, problems: check.problems };
   const clean = check.clean;
   if (!clean.title || !clean.titleWhy) { const f = fallbackTitle(stats, clean.lang); clean.title = clean.title || f.title; clean.titleWhy = clean.titleWhy || f.why; }
+  for (const k of ['cover', 'total', 'final']) if (!clean.lines[k]) clean.lines = { ...clean.lines, [k]: clean.titleWhy };   // the site needs these three
   const report = buildReport(stats, clean, uidOf(opts.out));
   const url = `${opts.base}/ai#r=${encode(report)}`;
   fs.writeFileSync(path.join(opts.out, 'report.json'), JSON.stringify(report, null, 2), { mode: 0o600 });

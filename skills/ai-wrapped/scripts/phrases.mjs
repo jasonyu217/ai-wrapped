@@ -38,7 +38,10 @@ const TRAIL = /[\s.,!?;:~，。！？；：、…"'“”‘’]+$/u;
 export const normalize = text => String(text || '').replace(/\s+/g, ' ').trim().replace(TRAIL, '').toLowerCase();
 
 const isCjk = s => /[\u3400-\u9fff]/.test(s);
-const shortEnough = s => (isCjk(s) ? chars(s) <= 20 : s.split(' ').length <= 6 && chars(s) <= 40);
+// An order, not a task: 继续, 就这么改, try again. Longer prompts that happen to repeat are left out.
+const shortEnough = s => (isCjk(s) ? chars(s) <= 12 : s.split(' ').length <= 4 && chars(s) <= 30);
+// Typed commands (remote-control) and prompts written for scripts (reply with exactly: ok) are not things a person says.
+const MACHINE = /^[a-z0-9]+(?:[-_][a-z0-9]+)+$|\b(?:reply|respond|answer|output|return) (?:with|only)\b|\bexactly\b|[:=]/i;
 
 // What the app puts in place of a pasted image or block of text.
 const PLACEHOLDER = /^\[(?:image|pasted text|pasted|图片)[^\]]*\]$/i;
@@ -49,7 +52,7 @@ export function catchphrases(texts, { min = 3, top = 5 } = {}) {
   for (const raw of texts) {
     if (!raw || raw.startsWith('/') || raw.startsWith('!')) continue;
     const t = normalize(raw);
-    if (!t || !shortEnough(t) || looksSensitive(t) || /^\d+$/.test(t) || PLACEHOLDER.test(t)) continue;
+    if (!t || !shortEnough(t) || MACHINE.test(t) || looksSensitive(t) || /^\d+$/.test(t) || PLACEHOLDER.test(t)) continue;
     counts.set(t, (counts.get(t) || 0) + 1);
   }
   return [...counts].filter(([, n]) => n >= min)

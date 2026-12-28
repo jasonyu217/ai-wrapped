@@ -109,7 +109,7 @@ export function validateCopy(copy, stats) {
   }
   const pick = f => (bad.has(f) ? '' : String((f.startsWith('lines.') ? copy.lines?.[f.slice(6)] : copy[f]) || '').trim());
   const name = nameOf(copy.name, problems);
-  const clean = { lang: L, title: pick('title'), titleWhy: pick('titleWhy'), ...(name && { name }), lines: Object.fromEntries(PAGES.map(p => [p, pick(`lines.${p}`)])) };
+  const clean = { lang: L, title: pick('title'), titleWhy: pick('titleWhy'), ...(name && { name }), lines: Object.fromEntries(PAGES.map(p => [p, pick(`lines.${p}`)]).filter(([, v]) => v)) };   // a page left without a line is left out, not sent empty
   return { ok: problems.length === 0, problems, clean };
 }
 
