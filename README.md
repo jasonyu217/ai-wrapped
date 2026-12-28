@@ -44,17 +44,23 @@ You were asked to install and run this skill. Do this, in order:
    (if that folder exists, run `git -C ~/.ai-wrapped/repo pull` instead). Without
    git, download and unzip
    https://github.com/jasonyu217/ai-wrapped/archive/refs/heads/main.zip.
-3. Install the skill so the user can run it again later. Copy the folder
-   `skills/ai-wrapped` to:
-   - Claude Code: `~/.claude/skills/ai-wrapped`
-   - Codex: `~/.agents/skills/ai-wrapped`
+3. Install the skill so the user can run it again later. These commands also
+   update an older copy in place:
+   - Claude Code: `mkdir -p ~/.claude/skills && cp -R ~/.ai-wrapped/repo/skills/ai-wrapped ~/.claude/skills/`
+   - Codex: `mkdir -p ~/.agents/skills && cp -R ~/.ai-wrapped/repo/skills/ai-wrapped ~/.agents/skills/`
    - any other agent: skip this step.
-4. Open `skills/ai-wrapped/SKILL.md` in the installed folder and follow it step
-   by step. `SKILL_DIR` in that file means the folder that contains it.
+4. Open `SKILL.md` in the installed folder (for another agent,
+   `~/.ai-wrapped/repo/skills/ai-wrapped/SKILL.md`) and follow it step by step.
+   `SKILL_DIR` in that file means the folder that contains it. You do not need
+   to restart: SKILL.md tells you how to run everything directly. Next time the
+   user can type `/ai-wrapped` (Claude Code) or `$ai-wrapped` (Codex).
 
 The scripts use only Node's standard library, read history files without
-changing them, and need no network. Nothing is uploaded unless the user presses
-Publish on the report page and confirms.
+changing them, and need no network. They give you a short brief to write the
+title and lines from: the numbers, session titles and a few prompts with keys,
+emails, links, paths and phone numbers replaced ([PRIVACY.md](PRIVACY.md) has
+the full list). Nothing is uploaded unless the user presses Publish on the
+report page and confirms.
 
 ## What's in the report
 
