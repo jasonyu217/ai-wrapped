@@ -1,0 +1,13 @@
+{
+  "name": "ai-wrapped",
+  "version": "0.1.0",
+  "description": "Your year with AI coding tools, as a shareable report. Reads local Claude Code and Codex history.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "collect": "node skills/ai-wrapped/scripts/collect.mjs"
+  }
+}

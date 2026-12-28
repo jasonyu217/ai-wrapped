@@ -1,0 +1,11 @@
+{
+  "name": "ai-wrapped",
+  "owner": { "name": "jasonyu217", "url": "https://github.com/jasonyu217" },
+  "plugins": [
+    {
+      "name": "ai-wrapped",
+      "source": "./",
+      "description": "Your year with Claude Code and Codex as a shareable report. Counts locally, uploads nothing unless you publish."
+    }
+  ]
+}

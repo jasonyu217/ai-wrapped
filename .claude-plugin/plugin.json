@@ -1,0 +1,10 @@
+{
+  "name": "ai-wrapped",
+  "version": "0.1.0",
+  "description": "Your year with Claude Code and Codex as a shareable report: workdays AI put in, rhythm, projects, tool share, a title and one-liners. Counts locally, uploads nothing unless you publish.",
+  "author": { "name": "jasonyu217", "url": "https://github.com/jasonyu217" },
+  "homepage": "https://xwrapped.net/ai",
+  "repository": "https://github.com/jasonyu217/ai-wrapped",
+  "license": "MIT",
+  "keywords": ["wrapped", "year in review", "claude code", "codex", "stats"]
+}
